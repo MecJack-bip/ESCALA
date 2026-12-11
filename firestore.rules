@@ -1,0 +1,316 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isVerifiedOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidTimestampsOnCreate(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function isValidTimestampsOnUpdate(data, oldData) {
+      return data.createdAt == oldData.createdAt && data.updatedAt == request.time && data.ownerId == oldData.ownerId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidEstablishment(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'segment', 'regime', 'preferConsecutiveRest',
+        'allowSundayWork', 'breakMinutesDefault', 'operatingDays', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'segment', 'regime', 'preferConsecutiveRest',
+        'allowSundayWork', 'breakMinutesDefault', 'operatingDays', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.segment is string && data.segment.size() >= 2 && data.segment.size() <= 80 &&
+      data.regime in ['ec141_42h', 'ec141_40h', 'clt_44h_acordo'] &&
+      data.preferConsecutiveRest is bool &&
+      data.allowSundayWork is bool &&
+      data.breakMinutesDefault is int && data.breakMinutesDefault >= 0 && data.breakMinutesDefault <= 180 &&
+      data.operatingDays is list && data.operatingDays.size() == 7 &&
+      data.operatingDays[0] is string && data.operatingDays[0].size() <= 32;
+    }
+
+    function isValidSector(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'description', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'name', 'color', 'description', 'createdAt', 'updatedAt']) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.color in ['slate', 'blue', 'emerald', 'amber', 'indigo', 'rose'] &&
+      data.description is string && data.description.size() <= 240;
+    }
+
+    function isValidRole(data) {
+      return data.keys().hasAll([
+        'ownerId', 'sectorId', 'name', 'dailyHoursMinutes', 'requiresSundayRotation', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'sectorId', 'name', 'dailyHoursMinutes', 'requiresSundayRotation', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      isValidId(data.sectorId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.dailyHoursMinutes is int && data.dailyHoursMinutes >= 60 && data.dailyHoursMinutes <= 720 &&
+      data.requiresSundayRotation is bool;
+    }
+
+    function isValidShift(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'sectorId', 'roleId', 'startTime', 'endTime',
+        'breakMinutes', 'weekdayCount', 'saturdayCount', 'sundayCount', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'sectorId', 'roleId', 'startTime', 'endTime',
+        'breakMinutes', 'weekdayCount', 'saturdayCount', 'sundayCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+      isValidId(data.sectorId) &&
+      data.roleId is string && data.roleId.size() <= 128 && (data.roleId == '' || isValidId(data.roleId)) &&
+      isValidTimeStr(data.startTime) &&
+      isValidTimeStr(data.endTime) &&
+      data.breakMinutes is int && data.breakMinutes >= 0 && data.breakMinutes <= 180 &&
+      data.weekdayCount is int && data.weekdayCount >= 0 && data.weekdayCount <= 100 &&
+      data.saturdayCount is int && data.saturdayCount >= 0 && data.saturdayCount <= 100 &&
+      data.sundayCount is int && data.sundayCount >= 0 && data.sundayCount <= 100;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'sectorId', 'roleId', 'gender', 'contractRegime',
+        'weeklyHoursLimit', 'preferredShiftId', 'unavailableWeekdays', 'active', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'sectorId', 'roleId', 'gender', 'contractRegime',
+        'weeklyHoursLimit', 'preferredShiftId', 'unavailableWeekdays', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+      isValidId(data.sectorId) &&
+      isValidId(data.roleId) &&
+      data.gender in ['F', 'M', 'O'] &&
+      data.contractRegime in ['5x2', '6x1_acordo', '12x36'] &&
+      data.weeklyHoursLimit is int && data.weeklyHoursLimit >= 10 && data.weeklyHoursLimit <= 44 &&
+      data.preferredShiftId is string && data.preferredShiftId.size() <= 128 && (data.preferredShiftId == '' || isValidId(data.preferredShiftId)) &&
+      data.unavailableWeekdays is list && data.unavailableWeekdays.size() <= 7 &&
+      (data.unavailableWeekdays.size() == 0 || (data.unavailableWeekdays[0] is string && data.unavailableWeekdays[0].size() == 1)) &&
+      data.active is bool;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll([
+        'ownerId', 'monthKey', 'title', 'regimeApplied', 'weeklyHoursTarget',
+        'divisor', 'totalEmployees', 'coveragePercent', 'alertsCount', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'monthKey', 'title', 'regimeApplied', 'weeklyHoursTarget',
+        'divisor', 'totalEmployees', 'coveragePercent', 'alertsCount', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+      data.regimeApplied in ['ec141_42h', 'ec141_40h', 'clt_44h_acordo'] &&
+      data.weeklyHoursTarget is int && data.weeklyHoursTarget >= 30 && data.weeklyHoursTarget <= 44 &&
+      data.divisor is int && data.divisor >= 150 && data.divisor <= 220 &&
+      data.totalEmployees is int && data.totalEmployees >= 0 && data.totalEmployees <= 500 &&
+      data.coveragePercent is int && data.coveragePercent >= 0 && data.coveragePercent <= 100 &&
+      data.alertsCount is int && data.alertsCount >= 0 && data.alertsCount <= 5000 &&
+      data.status in ['draft', 'finalized'];
+    }
+
+    function isValidScheduleRow(data, scheduleId) {
+      return data.keys().hasAll([
+        'ownerId', 'scheduleId', 'employeeId', 'employeeName', 'sectorName', 'roleName',
+        'gender', 'days', 'totalWorkMinutes', 'totalRestDays', 'sundaysWorked',
+        'sundaysOff', 'complianceWarnings', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'scheduleId', 'employeeId', 'employeeName', 'sectorName', 'roleName',
+        'gender', 'days', 'totalWorkMinutes', 'totalRestDays', 'sundaysWorked',
+        'sundaysOff', 'complianceWarnings', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+      isValidId(data.scheduleId) && data.scheduleId == scheduleId &&
+      isValidId(data.employeeId) &&
+      data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 100 &&
+      data.sectorName is string && data.sectorName.size() >= 1 && data.sectorName.size() <= 80 &&
+      data.roleName is string && data.roleName.size() >= 1 && data.roleName.size() <= 80 &&
+      data.gender in ['F', 'M', 'O'] &&
+      data.days is list && data.days.size() >= 28 && data.days.size() <= 31 &&
+      data.days[0] is string && data.days[0].size() <= 180 &&
+      data.totalWorkMinutes is int && data.totalWorkMinutes >= 0 && data.totalWorkMinutes <= 20000 &&
+      data.totalRestDays is int && data.totalRestDays >= 0 && data.totalRestDays <= 31 &&
+      data.sundaysWorked is int && data.sundaysWorked >= 0 && data.sundaysWorked <= 6 &&
+      data.sundaysOff is int && data.sundaysOff >= 0 && data.sundaysOff <= 6 &&
+      data.complianceWarnings is list && data.complianceWarnings.size() <= 20 &&
+      (data.complianceWarnings.size() == 0 || (data.complianceWarnings[0] is string && data.complianceWarnings[0].size() <= 240));
+    }
+
+    // --- Collection Rules ---
+    match /establishments/{establishmentId} {
+      allow get: if isValidId(establishmentId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(establishmentId) &&
+        isValidEstablishment(incoming()) && isValidTimestampsOnCreate(incoming());
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(establishmentId) &&
+        isValidEstablishment(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'segment', 'regime', 'preferConsecutiveRest',
+          'allowSundayWork', 'breakMinutesDefault', 'operatingDays', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(establishmentId);
+    }
+
+    match /sectors/{sectorId} {
+      allow get: if isValidId(sectorId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(sectorId) &&
+        isValidSector(incoming()) && isValidTimestampsOnCreate(incoming());
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(sectorId) &&
+        isValidSector(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'description', 'updatedAt']);
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(sectorId);
+    }
+
+    match /roles/{roleId} {
+      allow get: if isValidId(roleId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(roleId) &&
+        isValidRole(incoming()) && isValidTimestampsOnCreate(incoming()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(roleId) &&
+        isValidRole(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sectorId', 'name', 'dailyHoursMinutes', 'requiresSundayRotation', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(roleId);
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isValidId(shiftId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(shiftId) &&
+        isValidShift(incoming()) && isValidTimestampsOnCreate(incoming()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid &&
+        (incoming().roleId == '' || (
+          exists(/databases/$(database)/documents/roles/$(incoming().roleId)) &&
+          get(/databases/$(database)/documents/roles/$(incoming().roleId)).data.ownerId == request.auth.uid
+        ));
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(shiftId) &&
+        isValidShift(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid &&
+        (incoming().roleId == '' || (
+          exists(/databases/$(database)/documents/roles/$(incoming().roleId)) &&
+          get(/databases/$(database)/documents/roles/$(incoming().roleId)).data.ownerId == request.auth.uid
+        )) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'sectorId', 'roleId', 'startTime', 'endTime',
+          'breakMinutes', 'weekdayCount', 'saturdayCount', 'sundayCount', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(shiftId);
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(employeeId) &&
+        isValidEmployee(incoming()) && isValidTimestampsOnCreate(incoming()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/roles/$(incoming().roleId)) &&
+        get(/databases/$(database)/documents/roles/$(incoming().roleId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(employeeId) &&
+        isValidEmployee(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        exists(/databases/$(database)/documents/sectors/$(incoming().sectorId)) &&
+        get(/databases/$(database)/documents/sectors/$(incoming().sectorId)).data.ownerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/roles/$(incoming().roleId)) &&
+        get(/databases/$(database)/documents/roles/$(incoming().roleId)).data.ownerId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'sectorId', 'roleId', 'gender', 'contractRegime',
+          'weeklyHoursLimit', 'preferredShiftId', 'unavailableWeekdays', 'active', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(employeeId);
+    }
+
+    match /schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(scheduleId) &&
+        isValidSchedule(incoming()) && isValidTimestampsOnCreate(incoming()) &&
+        incoming().status == 'draft';
+      allow update: if isVerifiedOwner(existing().ownerId) && isValidId(scheduleId) &&
+        isValidSchedule(incoming()) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+        existing().status == 'draft' && (
+          (incoming().status == 'draft' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'coveragePercent', 'alertsCount', 'totalEmployees', 'updatedAt'
+          ])) ||
+          (incoming().status == 'finalized' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(scheduleId);
+
+      match /rows/{rowId} {
+        allow get: if isValidId(scheduleId) && isValidId(rowId) &&
+          isOwner(existing().ownerId) &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() && isValidId(scheduleId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(scheduleId) && isValidId(rowId) &&
+          isValidScheduleRow(incoming(), scheduleId) && isValidTimestampsOnCreate(incoming()) &&
+          exists(/databases/$(database)/documents/schedules/$(scheduleId)) &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.status == 'draft';
+        allow update: if isVerifiedOwner(existing().ownerId) && isValidId(scheduleId) && isValidId(rowId) &&
+          isValidScheduleRow(incoming(), scheduleId) && isValidTimestampsOnUpdate(incoming(), existing()) &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.status == 'draft' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'days', 'totalWorkMinutes', 'totalRestDays', 'sundaysWorked',
+            'sundaysOff', 'complianceWarnings', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(existing().ownerId) && isValidId(scheduleId) && isValidId(rowId) &&
+          get(/databases/$(database)/documents/schedules/$(scheduleId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,482 @@
+{
+  "entities": {
+    "Establishment": {
+      "title": "Establishment",
+      "description": "Configuração do estabelecimento, horário de funcionamento semanal e regime trabalhista padrão.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "segment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "regime": {
+          "type": "string",
+          "enum": ["ec141_42h", "ec141_40h", "clt_44h_acordo"]
+        },
+        "preferConsecutiveRest": {
+          "type": "boolean"
+        },
+        "allowSundayWork": {
+          "type": "boolean"
+        },
+        "breakMinutesDefault": {
+          "type": "number"
+        },
+        "operatingDays": {
+          "type": "array",
+          "description": "Lista com 7 strings (Dom a Sab) no formato open|HH:MM|HH:MM ou closed|00:00|00:00"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "segment",
+        "regime",
+        "preferConsecutiveRest",
+        "allowSundayWork",
+        "breakMinutesDefault",
+        "operatingDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sector": {
+      "title": "Sector",
+      "description": "Setor ou departamento do estabelecimento.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "enum": ["slate", "blue", "emerald", "amber", "indigo", "rose"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "color", "description", "createdAt", "updatedAt"]
+    },
+    "Role": {
+      "title": "Role",
+      "description": "Função ou cargo vinculado a um setor.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sectorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "dailyHoursMinutes": {
+          "type": "number"
+        },
+        "requiresSundayRotation": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sectorId",
+        "name",
+        "dailyHoursMinutes",
+        "requiresSundayRotation",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Turno de trabalho com horário, setor, função e quantidade necessária de pessoas.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "sectorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roleId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "breakMinutes": {
+          "type": "number"
+        },
+        "weekdayCount": {
+          "type": "number"
+        },
+        "saturdayCount": {
+          "type": "number"
+        },
+        "sundayCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "sectorId",
+        "roleId",
+        "startTime",
+        "endTime",
+        "breakMinutes",
+        "weekdayCount",
+        "saturdayCount",
+        "sundayCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Colaborador cadastrado com setor, função, gênero (para Art. 386 CLT) e restrições.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "sectorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["F", "M", "O"]
+        },
+        "contractRegime": {
+          "type": "string",
+          "enum": ["5x2", "6x1_acordo", "12x36"]
+        },
+        "weeklyHoursLimit": {
+          "type": "number"
+        },
+        "preferredShiftId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "unavailableWeekdays": {
+          "type": "array",
+          "description": "Dias da semana indisponíveis (strings 0..6)"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "sectorId",
+        "roleId",
+        "gender",
+        "contractRegime",
+        "weeklyHoursLimit",
+        "preferredShiftId",
+        "unavailableWeekdays",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Cabeçalho da escala mensal gerada para um mês específico.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "regimeApplied": {
+          "type": "string",
+          "enum": ["ec141_42h", "ec141_40h", "clt_44h_acordo"]
+        },
+        "weeklyHoursTarget": {
+          "type": "number"
+        },
+        "divisor": {
+          "type": "number"
+        },
+        "totalEmployees": {
+          "type": "number"
+        },
+        "coveragePercent": {
+          "type": "number"
+        },
+        "alertsCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "finalized"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "monthKey",
+        "title",
+        "regimeApplied",
+        "weeklyHoursTarget",
+        "divisor",
+        "totalEmployees",
+        "coveragePercent",
+        "alertsCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduleRow": {
+      "title": "ScheduleRow",
+      "description": "Linha diária da escala de um colaborador em um mês.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "sectorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "roleName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["F", "M", "O"]
+        },
+        "days": {
+          "type": "array",
+          "description": "28 a 31 entradas codificadas por dia do mês"
+        },
+        "totalWorkMinutes": {
+          "type": "number"
+        },
+        "totalRestDays": {
+          "type": "number"
+        },
+        "sundaysWorked": {
+          "type": "number"
+        },
+        "sundaysOff": {
+          "type": "number"
+        },
+        "complianceWarnings": {
+          "type": "array",
+          "description": "Lista de alertas de conformidade do colaborador (máx 20)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "scheduleId",
+        "employeeId",
+        "employeeName",
+        "sectorName",
+        "roleName",
+        "gender",
+        "days",
+        "totalWorkMinutes",
+        "totalRestDays",
+        "sundaysWorked",
+        "sundaysOff",
+        "complianceWarnings",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/establishments/{establishmentId}": {
+      "schema": { "$ref": "#/entities/Establishment" },
+      "description": "Configurações de estabelecimento por usuário proprietário."
+    },
+    "/sectors/{sectorId}": {
+      "schema": { "$ref": "#/entities/Sector" },
+      "description": "Setores cadastrados pelo usuário."
+    },
+    "/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/Role" },
+      "description": "Funções vinculadas aos setores."
+    },
+    "/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Turnos e demanda de pessoas por setor/função."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Colaboradores cadastrados."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Cabeçalhos das escalas mensais geradas."
+    },
+    "/schedules/{scheduleId}/rows/{rowId}": {
+      "schema": { "$ref": "#/entities/ScheduleRow" },
+      "description": "Linhas de alocação diária por colaborador dentro de cada escala."
+    }
+  }
+}
